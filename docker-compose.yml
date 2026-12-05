@@ -1,0 +1,34 @@
+services:
+  redis:
+    image: redis/redis-stack-server:latest
+    container_name: simple-bloom-filter-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis-init:
+    image: redis/redis-stack-server:latest
+    container_name: simple-bloom-filter-redis-init
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ "$$(redis-cli -h redis EXISTS users:bloom)" = "0" ]; then
+          redis-cli -h redis BF.RESERVE users:bloom 0.01 1000000
+          echo "Created Bloom filter 'users:bloom' (1% FPR, 1,000,000 capacity)"
+        else
+          echo "Bloom filter 'users:bloom' already exists, skipping"
+        fi
+
+volumes:
+  redis_data:
